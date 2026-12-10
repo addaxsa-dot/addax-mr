@@ -329,12 +329,13 @@
     var BAN = h('img', { src: '/b.webp', width: '900', height: '600', loading: 'lazy', alt: 'المتجر المتنقل', style: 'display:block;width:calc(100% + 24px);margin:12px -12px 0;height:auto' });
     app.appendChild(h('h2', { id: 'adrows', text: 'اختر القطع اللي تعجبك، ونجيبها لباب بيتك لتجربتها بدون أي التزام بالشراء.', style: 'font-size:18px;line-height:1.6;margin:4px 0 6px;text-align:center' }));
     app.appendChild(h('div', { class: 'muted', text: 'اسحب يمين ويسار، واضغط مقاسك ينضاف لسلتك على طول 🤍', style: 'text-align:center;margin-bottom:6px' }));
+    var FIRST = 0; // ١٠ ديس: أول صورتين بأول شاشة تتحمّل أول (الصفحة تفتح أسرع بعد ما صارت القطع فوق)
     adRows().forEach(function (row) {
       app.appendChild(h('h3', { text: row.t, style: 'margin:16px 0 8px' }));
       var rail = h('div', { style: 'display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;padding-bottom:6px;margin:0 -12px;padding-inline:12px' });
       row.l.forEach(function (it) {
         var bb = buyBox(it), sz = bb[0], add = bb[1]; bb[2].className = 'p';
-        rail.appendChild(h('div', { class: 'card', style: 'flex:0 0 46%;max-width:220px;scroll-snap-align:start' }, [it.image ? h('img', { src: thumb(it.image), loading: 'lazy', alt: it.name, style: 'aspect-ratio:3/4;object-fit:contain;background:#fff;cursor:pointer', on: { click: function () { adProd(it); } } }) : null, h('div', { class: 'n', text: it.name, style: 'cursor:pointer', on: { click: function () { adProd(it); } } }), bb[2], sz, add]));
+        rail.appendChild(h('div', { class: 'card', style: 'flex:0 0 46%;max-width:220px;scroll-snap-align:start' }, [it.image ? h('img', { src: thumb(it.image), loading: FIRST < 3 ? 'eager' : 'lazy', fetchpriority: FIRST++ < 2 ? 'high' : 'auto', alt: it.name, style: 'aspect-ratio:3/4;object-fit:contain;background:#fff;cursor:pointer', on: { click: function () { adProd(it); } } }) : null, h('div', { class: 'n', text: it.name, style: 'cursor:pointer', on: { click: function () { adProd(it); } } }), bb[2], sz, add]));
       });
       app.appendChild(rail);
     });
