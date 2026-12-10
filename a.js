@@ -156,8 +156,8 @@
   function adBar() {
     var b = document.querySelector('.bar'); if (b) b.remove();
     var k = document.getElementById('adbook');
-    if (!k) { k = h('button', { id: 'adbook', style: 'position:fixed;left:12px;bottom:16px;z-index:8;background:#111;color:#fff;border:0;border-radius:30px;padding:14px 22px;font:inherit;font-weight:800;font-size:16px;box-shadow:0 4px 14px rgba(0,0,0,.3)', on: { click: adBook } }); document.body.appendChild(k); }
-    k.disabled = false; k.textContent = (AD15 ? '📅 اطلب الزيارة' : '📅 حجز الموعد') + (S.picks.length ? ' (' + S.picks.length + ')' : '');
+    if (!k) { k = h('button', { id: 'adbook', style: 'position:fixed;left:12px;bottom:16px;z-index:8;background:#111;color:#fff;border:0;border-radius:30px;padding:11px 18px;font:inherit;font-weight:800;font-size:15px;box-shadow:0 4px 14px rgba(0,0,0,.3)', on: { click: adBook } }); document.body.appendChild(k); }
+    k.style.display = S.picks.length ? '' : 'none'; k.disabled = false; k.textContent = (AD15 ? '📅 اطلب الزيارة' : '📅 حجز الموعد') + (S.picks.length ? ' (' + S.picks.length + ')' : '');
     adCart();
   }
   // 🏠 ٢٩ نوف (Addax «نفّذ الأربع»): سطر فوق الخانات · سعر المقاس بالكرت والنافذة · «اطلب الزيارة» · تنبيه برا الرياض ورابط الموقع
@@ -203,7 +203,7 @@
     var chk = function () { if (out) out.style.display = outCity(ds.value) ? 'block' : 'none'; };
     ds.addEventListener('input', chk); ds.addEventListener('change', chk); chk();
     tr(nm, 'name'); tr(ph, 'phone'); tr(ds, 'district');
-    app.appendChild(h('div', { id: 'adtop', style: 'margin:0 0 12px' }, [AD15 ? h('div', { id: 'ad15t', text: 'بالرياض؟ نجيك بالقطع، تجرّبها ببيتك، وتدفع على اللي تاخذه', style: 'font-weight:800;font-size:16px;line-height:1.6;text-align:center;margin:2px 0 ' + (FEE15 ? '2px' : '10px') }) : null, FEE15 ? h('div', { id: 'ad15f', text: 'الزيارة ' + FEE15 + ' ر.س · بالرياض فقط', style: 'font-weight:700;font-size:15px;text-align:center;margin:0 0 10px' }) : null, nm, ph, ds, dl, out, h('div', { id: 'aderr', style: 'color:#c62828;font-weight:700' }), AD15 ? h('div', { id: 'ad15s', style: 'font-size:13px;color:#555;text-align:center' }, ['تبي تشتري من موقعنا على طول؟ ', siteLink()]) : null]));
+    app.appendChild(h('div', { id: 'adtop', style: 'margin:0 0 12px' }, [h('h3', { id: 'adstep', text: 'آخر خطوة: وين نجيك؟ 🚐', style: 'text-align:center;margin:18px 0 10px' }), nm, ph, ds, dl, out, h('div', { id: 'aderr', style: 'color:#c62828;font-weight:700' }), AD15 ? h('div', { id: 'ad15s', style: 'font-size:13px;color:#555;text-align:center' }, ['تبي تشتري من موقعنا على طول؟ ', siteLink()]) : null]));
   }
   function adPhone(v) {
     var d = String(v || '').replace(/[٠-٩]/g, function (c) { return String(c.charCodeAt(0) - 1632); }).replace(/[۰-۹]/g, function (c) { return String(c.charCodeAt(0) - 1776); }).replace(/[^0-9]/g, '');
@@ -267,15 +267,15 @@
     var sz = h('div', { class: 'sz' }), sel = {}, SEL = 'border:2px solid #111;font-weight:800', bs = [];
     var sizes = it.sizes.length ? it.sizes : [''];
     var pr = h('div', { text: it.price + ' ر.س' }); // سعر الكرت/النافذة — /mr/ad: يتغيّر مع المقاس (عرض بس)
-    var paint = function () { if (AD15) pr.textContent = pxText(it, sizes, sizes.filter(function (s) { return sel[s]; }), sizes.filter(function (s) { return has(it.id, s); })); bs.forEach(function (x) { x.b.setAttribute('style', has(it.id, x.s) ? ON : sel[x.s] ? SEL : ''); }); var n = sizes.filter(function (s) { return has(it.id, s); }).length; add.textContent = n ? '✓ بالسلة (' + n + ') — أضف مقاس' : '🛒 أضف للسلة'; add.style.background = n ? '#2e7d32' : '#111'; };
+    var paint = function () { if (AD15) pr.textContent = pxText(it, sizes, sizes.filter(function (s) { return sel[s]; }), sizes.filter(function (s) { return has(it.id, s); })); bs.forEach(function (x) { x.b.setAttribute('style', has(it.id, x.s) ? ON : sel[x.s] ? SEL : ''); }); var n = sizes.filter(function (s) { return has(it.id, s); }).length; add.textContent = n ? '✓ بالسلة (' + n + ') · كمل ←' : (sizes.length === 1 && !sizes[0] ? '🛒 أضف للسلة' : '☝️ اضغط مقاسك'); add.style.background = n ? '#2e7d32' : '#111'; };
     sizes.forEach(function (size) {
-      var b = h('button', { text: size || 'أبيها', on: { click: function () { if (has(it.id, size)) { toggle(it, size); adBar(); repaint(); } else if (sizes.length === 1) { sel[size] = 1; } else sel[size] = !sel[size]; paint(); } } });
+      var b = h('button', { text: size || 'أبيها', on: { click: function () { toggle(it, size); sel = {}; adBar(); repaint(); } } }); // ١٠ ديس: ضغطة وحدة تضيف/تشيل
       bs.push({ b: b, s: size }); sz.appendChild(b);
     });
     var add = h('button', { style: 'display:block;width:calc(100% - 16px);margin:0 8px 8px;padding:10px;border-radius:10px;border:0;color:#fff;font:inherit;font-weight:800;font-size:14px', on: { click: function () {
       var pick = sizes.filter(function (s) { return sel[s] && !has(it.id, s); });
       if (!pick.length && sizes.length === 1 && !has(it.id, sizes[0])) pick = sizes;
-      if (!pick.length) { tap('⚠ طلع له: اختر مقاسك أول'); alert(sizes.some(function (s) { return has(it.id, s); }) ? 'اختر مقاس ثاني لو تبي، أو كمل ←' : 'اختر مقاسك أول 🤍'); return; }
+      if (!pick.length) { if (sizes.some(function (s) { return has(it.id, s); })) { adBook(); return; } tap('⚠ طلع له: اختر مقاسك أول'); sz.style.outline = '2px solid #c62828'; sz.style.borderRadius = '10px'; setTimeout(function () { sz.style.outline = ''; }, 1500); return; }
       pick.forEach(function (s) { toggle(it, s); }); sel = {}; adBar(); repaint();
     } } });
     paint();
@@ -325,10 +325,10 @@
   }
   function adCatalog() {
     PAINTS = []; VIEW = 'cat';
-    adTopForm(); // ٢٥ نوف (Addax): المربعات أول شي بالصفحة
-    app.appendChild(h('img', { src: '/b.webp', width: '900', height: '600', loading: 'eager', fetchpriority: 'high', alt: 'المتجر المتنقل', style: 'display:block;width:calc(100% + 24px);margin:0 -12px 12px;height:auto' }));
+    // ١٠ ديس (#920 Addax «نفذ»): القطع أول شي — الخانات والبنر تحتها (62 فتح ⇐ 0 قطعة لما كانت الخانات فوق)
+    var BAN = h('img', { src: '/b.webp', width: '900', height: '600', loading: 'lazy', alt: 'المتجر المتنقل', style: 'display:block;width:calc(100% + 24px);margin:12px -12px 0;height:auto' });
     app.appendChild(h('h2', { id: 'adrows', text: 'اختر القطع اللي تعجبك، ونجيبها لباب بيتك لتجربتها بدون أي التزام بالشراء.', style: 'font-size:18px;line-height:1.6;margin:4px 0 6px;text-align:center' }));
-    app.appendChild(h('div', { class: 'muted', text: 'اسحب يمين ويسار، واضغط مقاسك — تقدر تختار أكثر من مقاس 🤍', style: 'text-align:center;margin-bottom:6px' }));
+    app.appendChild(h('div', { class: 'muted', text: 'اسحب يمين ويسار، واضغط مقاسك ينضاف لسلتك على طول 🤍', style: 'text-align:center;margin-bottom:6px' }));
     adRows().forEach(function (row) {
       app.appendChild(h('h3', { text: row.t, style: 'margin:16px 0 8px' }));
       var rail = h('div', { style: 'display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;padding-bottom:6px;margin:0 -12px;padding-inline:12px' });
@@ -338,8 +338,9 @@
       });
       app.appendChild(rail);
     });
+    adTopForm(); app.appendChild(BAN);
     // ٢٤ نوف (Addax): واتساب ثابت «تواصل معنا ونساعدك» — الخط 42 (9909 محظور، Addax «نفذ على 42»)
-    if (!document.getElementById('adwa')) document.body.appendChild(h('a', { id: 'adwa', href: 'https://wa.me/966582903042?text=' + encodeURIComponent('هلا، أبي مساعدة بالمتجر المتنقل 🚐'), target: '_blank', rel: 'noopener', text: '💬 تواصل معنا ونساعدك', style: 'position:fixed;left:12px;bottom:76px;z-index:7;background:#25d366;color:#fff;font-weight:800;font-size:14px;padding:11px 16px;border-radius:24px;text-decoration:none;box-shadow:0 3px 10px rgba(0,0,0,.25)' }));
+    if (!document.getElementById('adwa')) document.body.appendChild(h('a', { id: 'adwa', href: 'https://wa.me/966582903042?text=' + encodeURIComponent('هلا، أبي مساعدة بالمتجر المتنقل 🚐'), target: '_blank', rel: 'noopener', text: '💬', 'aria-label': 'تواصل معنا ونساعدك', title: 'تواصل معنا ونساعدك', style: 'position:fixed;right:12px;bottom:16px;z-index:7;background:#25d366;color:#fff;font-weight:800;font-size:22px;width:48px;height:48px;line-height:48px;text-align:center;border-radius:50%;text-decoration:none;box-shadow:0 3px 10px rgba(0,0,0,.25)' }));
     app.appendChild(h('div', { style: 'height:70px' }));
     adBar();
   }
