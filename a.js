@@ -1,8 +1,8 @@
 // ١٦ نوف ٢٠٢٦ — طلب المتجر المتنقل (src/mobileReq.js): /mr/<رمز> صفحة العميل · /mp/<مفتاح> صفحة تجهيز منذر. بلا مكتبات.
 (function () {
   var parts = location.pathname.split('/');
-  var MODE = parts[1]; var T = parts[2] || '';
-  var B = MODE === 'mr' ? "https://addax-whatsapp-bot.onrender.com/mr/ad" : '/' + MODE + '/' + encodeURIComponent(T);
+  var MODE = parts[1]; var T = parts[2] || ''; /* #894 mr.addaxsa.com: / = الإعلان · /12345 = رابط العميل */ if (/^\d{5}$/.test(MODE)) { T = MODE; MODE = 'mr'; } else if (!MODE || (MODE === 'mr' && (!T || T === 'ad'))) { MODE = 'mr'; T = 'ad'; }
+  var B = MODE === 'mr' ? "https://addax-whatsapp-bot.onrender.com/mr/" + encodeURIComponent(T) : '/' + MODE + '/' + encodeURIComponent(T);
   var AX = MODE === 'mp' && /[?&]ax=1/.test(location.search); /* 📱 #802 (Addax ٨ ديس «نفّذ»): من تطبيق الأونر — نفس التطبيق بلا تصاميم المطبعة · جدول المقاسات · أغلاطي · ملاحظات Addax */
   var app = document.getElementById('app');
   /* 👑 #813/#815 (Addax ٨ ديس «نفّذ»): وضع المالك — مفتاح Addax (السيرفر يرجّع axf) ⇒ كل خطوة بضغطة بلا مسح ولا صورة · «👤 سواها Addax» · الإطفاء WH_AX_FREE=0 */
@@ -63,13 +63,13 @@
     else S.picks.push({ id: it.id, size: size, name: it.name, image: it.image, price: Number((it.prices && it.prices[size]) || it.price) || 0 });
   }
   // 📣 ٢٤ نوف (Addax): صفحة الإعلان — بنر + عنوان + صفوف تتسحب (هوديات ٩٩ · ١٢٩ · الكولكشن · الباقي · بنطلونات)
-  var AD = /[?&]src=ad\b/.test(location.search) || /^\/mr\/ad\/?$/.test(location.pathname);
+  var AD = /[?&]src=ad\b/.test(location.search) || T === 'ad';
   // ٢٦ نوف (Addax «نفذ»): رابط الواتساب /mr/<رمز> بنفس شكل صفحة الإعلان — LAY للشكل، AD يبقى للتتبع والبكسل
   var LAY = AD || MODE === 'mr';
   // 📊 ٢٤ نوف (Addax «نفذ»): عداد الخطوات — رقم عشوائي بالجهاز (بلا جوال) ⇒ /mr-ev
   var VID = (function () { try { var v = localStorage.getItem('adx_mr_vid'); if (!v) { v = Math.random().toString(36).slice(2, 12) + Date.now().toString(36).slice(-4); localStorage.setItem('adx_mr_vid', v); } return v; } catch (e) { return Math.random().toString(36).slice(2, 14); } })();
   var EVS = {};
-  function ev(e, x) { if (!AD || (EVS[e] && !/err|net/.test(e))) return; EVS[e] = 1; try { var src = (UTM && (UTM.click || UTM.source)) || ''; fetch("https://addax-whatsapp-bot.onrender.com/mr-ev", { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ e: e, v: VID, s: String(src).toLowerCase().replace(/[^a-z,]/g, '').slice(0, 12), x: x ? String(x).slice(0, 120) : undefined }) }).catch(function () {}); } catch (er) {} }
+  function ev(e, x) { if (!AD || (EVS[e] && !/err|net/.test(e))) return; EVS[e] = 1; try { var src = (UTM && (UTM.click || UTM.source)) || ''; fetch("https://addax-whatsapp-bot.onrender.com/mr-ev", { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ e: e, v: VID, s: String(src).toLowerCase().replace(/[^a-z,]/g, '').slice(0, 12), c: (UTM && UTM.content) || undefined, x: x ? String(x).slice(0, 120) : undefined }) }).catch(function () {}); } catch (er) {} }
   // 📣 ٢٤ نوف (ليث): utm من رابط الإعلان ⇒ ينحفظ بالجهاز (العميل يرجع بعدين) ⇒ ينرسل مع الطلب ⇒ كرت الأونر
   var UTM = (function () { if (!AD) return null; var q = new URLSearchParams(location.search), u = {}, k = 0;
     ['source', 'content', 'campaign', 'medium'].forEach(function (n) { var v = q.get('utm_' + n); if (v) { u[n] = v.slice(0, 60); k++; } });
