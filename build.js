@@ -2,7 +2,7 @@
 // الكود ثابت بهالمستودع (a.js · template.html) وما يتغير إلا بتعديل هنا — تحديثات ونيس ما توصله.
 // هالسكربت (Action كل ١٥ د) يحدّث بس بيانات الكتالوج (المنتجات والمقاسات المتوفرة) من ونيس ويحقنها بالصفحة.
 // ونيس طايح أو البيانات ناقصة ⇒ ما نلمس شي (آخر نسخة تبقى).
-// الصفحات: /  = صفحة الإعلان والعامة · /12345 = رابط العميل الخاص (404.html — بياناته تجي من ونيس) · /mr/ad/ = مؤقت لين ليث يحوّل الإعلانين
+// الصفحات: /  = صفحة الإعلان والعامة · /12345 = رابط العميل الخاص (404.html — بياناته تجي من ونيس)
 const fs = require('fs');
 const API = 'https://addax-whatsapp-bot.onrender.com';
 (async () => {
@@ -16,7 +16,7 @@ const API = 'https://addax-whatsapp-bot.onrender.com';
   const t = fs.readFileSync('template.html', 'utf8'); if (!t.includes('<!--MRD-->')) throw new Error('القالب بلا <!--MRD-->');
   const html = t.replace('<!--MRD-->', mrd);
   const old = fs.existsSync('index.html') ? fs.readFileSync('index.html', 'utf8') : '';
-  if (old !== html) { fs.writeFileSync('index.html', html); fs.mkdirSync('mr/ad', { recursive: true }); fs.writeFileSync('mr/ad/index.html', html); }
+  if (old !== html) fs.writeFileSync('index.html', html);
   // رابط العميل: نفس الصفحة بلا كتالوج (تجيب بياناته من ونيس)
   fs.writeFileSync('404.html', t.replace('<!--MRD-->', '<script>if(!/^\\/\\d{5}\\/?$/.test(location.pathname))location.replace("/"+location.search)</script>'));
   console.log('✓ ' + n + ' منتج');
