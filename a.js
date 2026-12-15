@@ -150,6 +150,7 @@
     // ٢٤ نوف (Addax): الأطفال تحت المنتجات — قطعة ثانية للسلة
     r.push({ t: 'تبي قطعة ثانية؟ ضيف من الأطفال 👶', l: items(by('1770607')) });
     r.push({ t: 'بنطلونات', l: items(by('1407931')) });
+    if (FAST && WHF) r.forEach(function (x) { x.l = x.l.map(fastIt).filter(Boolean); }); // ⚡ #1023
     return r.filter(function (x) { return x.l.length; });
   }
   // ٢٥ نوف (Addax «نفذ» عن طلب ليث): بدل شريط «التالي» ⇒ زر أسود ثابت يسار «حجز الموعد» يرسل من نفس الصفحة (العميل ما يطلع)
@@ -157,7 +158,7 @@
     var b = document.querySelector('.bar'); if (b) b.remove();
     var k = document.getElementById('adbook');
     if (!k) { k = h('button', { id: 'adbook', style: 'position:fixed;left:12px;bottom:16px;z-index:8;background:#111;color:#fff;border:0;border-radius:30px;padding:11px 18px;font:inherit;font-weight:800;font-size:15px;box-shadow:0 4px 14px rgba(0,0,0,.3)', on: { click: adBook } }); document.body.appendChild(k); }
-    k.style.display = S.picks.length ? '' : 'none'; k.disabled = false; k.textContent = (AD15 ? '📅 اطلب الزيارة' : '📅 حجز الموعد') + (S.picks.length ? ' (' + S.picks.length + ')' : '');
+    k.style.display = S.picks.length ? '' : 'none'; k.disabled = false; k.textContent = (FAST ? '⚡ اطلب الحين' : AD15 ? '📅 اطلب الزيارة' : '📅 حجز الموعد') + (S.picks.length ? ' (' + S.picks.length + ')' : '');
     adCart();
   }
   // 🏠 ٢٩ نوف (Addax «نفّذ الأربع»): سطر فوق الخانات · سعر المقاس بالكرت والنافذة · «اطلب الزيارة» · تنبيه برا الرياض ورابط الموقع
@@ -185,6 +186,21 @@
   }
   //</ad15>
   var AD15 = AD && !!document.getElementById('ad15');
+  // ⚡ ١٥ ديس (أحمد #1023، Addax «نفذ»): زر «توصيل فوري» فوق — يعرض القطع الجاهزة بمستودعنا بس (/mr-fast) · رابط دفع + توصيل 50 · العادي = الزيارة (مجانية من 179)
+  var FAST = 0, WHF = null, FASTFEE = 50, LASTF = null, FREEFROM = 179;
+  function fastIt(it) { var w = WHF && WHF[it.id]; if (!w) return null; if (!it.sizes.length) return w[''] > 0 ? it : null; var sz = it.sizes.filter(function (x) { return w[x] > 0; }); return sz.length ? Object.assign({}, it, { sizes: sz }) : null; }
+  function fastGo(on) {
+    if (!on) { FAST = 0; tap('⚡ رجوع لكل القطع'); custCatalog(); window.scrollTo(0, 0); return; }
+    tap('⚡ توصيل فوري');
+    var go = function () { FAST = 1; S.picks = S.picks.filter(function (p) { var w = WHF[p.id]; return w && w[p.size || ''] > 0; }); custCatalog(); window.scrollTo(0, 0); };
+    if (WHF) return go();
+    var b = document.getElementById('adfast'); if (b) { b.disabled = true; b.textContent = 'لحظة…'; }
+    fetch('https://addax-whatsapp-bot.onrender.com/mr-fast', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) { if (!d || !d.ok || !d.s) throw 0; WHF = d.s; FASTFEE = Number(d.fee) || 50; go(); })
+      .catch(function () { if (b) { b.disabled = false; b.textContent = '⚡ توصيل فوري — ما فتح، جرّب مرة ثانية'; } });
+  }
+  function fastBtn() {
+    return h('button', { id: 'adfast', text: FAST ? '→ رجوع لكل القطع' : '⚡ توصيل فوري — القطع الجاهزة عندنا الحين', style: 'display:block;width:100%;margin:6px 0 10px;padding:13px;border-radius:12px;border:2px solid #111;background:' + (FAST ? '#fff' : '#ffd400') + ';color:#111;font:inherit;font-weight:800;font-size:16px', on: { click: function () { fastGo(!FAST); } } });
+  }
   var FEE15 = AD15 ? Number(document.getElementById('ad15').getAttribute('data-fee')) || 0 : 0; // رسوم الزيارة من السيرفر (Addax ٢٩ نوف: «خليه زياره تظهر 20 وفقط في الرياض»)
   function siteLink() { return h('a', { href: siteUrl(UTM), target: '_blank', rel: 'noopener', text: 'تسوّق من الموقع', style: 'color:#111;font-weight:800;text-decoration:underline;white-space:nowrap' }); }
   // أحياء الرياض للاقتراح بس — العميل يقدر يكتب أي حي
@@ -221,11 +237,11 @@
     if (!S.picks.length) { tap('⚠ حجز: بلا قطع'); var ot = document.getElementById('adtoast'); if (ot) ot.remove(); var tt = h('div', { id: 'adtoast', text: 'اختر قطعة ومقاسها واضغط «أضف للسلة» 🤍', style: 'position:fixed;left:12px;right:12px;bottom:74px;z-index:9;background:#c62828;color:#fff;font-weight:800;text-align:center;padding:11px;border-radius:12px' }); document.body.appendChild(tt); setTimeout(function () { tt.remove(); }, 3500); var t = document.getElementById('adrows'); if (t) t.scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }
     var k = document.getElementById('adbook'); if (k) { k.disabled = true; k.textContent = 'يرسل…'; }
     ev('send'); say('');
-    api('', { name: S.name, phone: p, loc: S.loc || undefined, district: S.district, utm: UTM || undefined, clk: clkNow(), items: S.picks.map(function (x) { return { id: x.id, size: x.size }; }) })
+    api('', { name: S.name, phone: p, loc: S.loc || undefined, district: S.district, utm: UTM || undefined, clk: clkNow(), fast: FAST ? 1 : undefined, items: S.picks.map(function (x) { return { id: x.id, size: x.size }; }) })
       .then(function (r) {
         if (!r.ok) { ev('err', r.error); adBar(); say(r.error || 'ما انرسل — جرب مرة ثانية'); var tp = document.getElementById('adtop'); if (tp) tp.scrollIntoView({ block: 'center' }); return; }
         ev('ok'); if (AD && window.adxLead) { try { window.adxLead(r.id); } catch (e) {} }
-        ['adbook', 'adwa'].forEach(function (i) { var e = document.getElementById(i); if (e) e.remove(); }); VIEW = 'done'; custDone(); window.scrollTo(0, 0);
+        ['adbook', 'adwa'].forEach(function (i) { var e = document.getElementById(i); if (e) e.remove(); }); VIEW = 'done'; LASTF = r.fast ? r : null; custDone(); window.scrollTo(0, 0);
       })
       .catch(function (er2) { ev('net', er2 && er2.message); adBar(); say('النت ضعيف — جرب مرة ثانية'); });
   }
@@ -253,8 +269,9 @@
     });
     if (S.picks.length) {
       box.appendChild(h('div', { style: 'display:flex;justify-content:space-between;margin:12px 0;font-weight:800' }, [h('span', { text: 'المجموع' }), h('span', { text: tot + ' ر.س' })]));
-      if (FEE15) box.appendChild(h('div', { id: 'ad15c', style: 'display:flex;justify-content:space-between;margin:-4px 0 12px;font-weight:700' }, [h('span', { text: 'الزيارة (بالرياض فقط)' }), h('span', { text: FEE15 + ' ر.س' })]));
-      box.appendChild(h('div', { class: 'muted', text: FEE15 ? 'تجرّبها عند بابك وتدفع قيمة اللي يعجبك + الزيارة ' + FEE15 + ' ر.س 🤍' : 'تجرّبها عند بابك وتدفع بس قيمة اللي يعجبك 🤍', style: 'margin-bottom:10px' }));
+      var VF = FAST ? FASTFEE : (FEE15 && tot >= FREEFROM ? 0 : FEE15); // ⚡ #1023: الفوري 50 · الزيارة مجانية من 179
+      if (FAST || FEE15) box.appendChild(h('div', { id: 'ad15c', style: 'display:flex;justify-content:space-between;margin:-4px 0 12px;font-weight:700' }, [h('span', { text: FAST ? '⚡ توصيل فوري' : 'الزيارة (بالرياض فقط)' }), h('span', { text: VF ? VF + ' ر.س' : 'مجانية' })]));
+      box.appendChild(h('div', { class: 'muted', text: FAST ? 'المجموع مع التوصيل ' + (tot + VF) + ' ر.س — تدفع الحين برابط دفع يوصلك واتساب (أبل باي · تمارا · تابي)، ومندوبنا يطلع لك بطلبك أول ما تدفع ⚡' : VF ? 'تجرّبها عند بابك وتدفع قيمة اللي يعجبك + الزيارة ' + VF + ' ر.س 🤍' : 'تجرّبها عند بابك وتدفع بس قيمة اللي يعجبك 🤍', style: 'margin-bottom:10px' }));
       box.appendChild(h('button', { text: 'كمل الطلب ←', style: 'display:block;width:100%;padding:13px;border-radius:12px;border:0;background:#111;color:#fff;font:inherit;font-weight:800;font-size:16px', on: { click: function () { ov.remove(); if (LAY) { try { history.back(); } catch (e) {} adBook(); } else custForm(); } } }));
     }
     document.body.appendChild(ov); navPush('sheet');
@@ -327,7 +344,8 @@
     PAINTS = []; VIEW = 'cat';
     // ١٠ ديس (#920 Addax «نفذ»): القطع أول شي — الخانات والبنر تحتها (62 فتح ⇐ 0 قطعة لما كانت الخانات فوق)
     var BAN = h('img', { src: '/b.webp', width: '900', height: '600', loading: 'lazy', alt: 'المتجر المتنقل', style: 'display:block;width:calc(100% + 24px);margin:12px -12px 0;height:auto' });
-    app.appendChild(h('h2', { id: 'adrows', text: 'اختر القطع اللي تعجبك، ونجيبها لباب بيتك لتجربتها بدون أي التزام بالشراء.', style: 'font-size:18px;line-height:1.6;margin:4px 0 6px;text-align:center' }));
+    if (AD) app.appendChild(fastBtn()); // ⚡ #1023
+    app.appendChild(h('h2', { id: 'adrows', text: FAST ? '⚡ هذي القطع جاهزة عندنا الحين: تختار، تدفع أونلاين، ومندوبنا يطلع لك بطلبك.' : 'اختر القطع اللي تعجبك، ونجيبها لباب بيتك لتجربتها بدون أي التزام بالشراء.', style: 'font-size:18px;line-height:1.6;margin:4px 0 6px;text-align:center' }));
     app.appendChild(h('div', { class: 'muted', text: 'اسحب يمين ويسار، واضغط مقاسك ينضاف لسلتك على طول 🤍', style: 'text-align:center;margin-bottom:6px' }));
     var FIRST = 0; // ١٠ ديس: أول صورتين بأول شاشة تتحمّل أول (الصفحة تفتح أسرع بعد ما صارت القطع فوق)
     adRows().forEach(function (row) {
@@ -439,13 +457,14 @@
       if (String(S.name).trim().length < 2) return custForm('اكتب اسمك');
       if (!S.loc && String(S.district).trim().length < 2) return custForm('حدّد موقعك 📍 أو اكتب اسم الحي');
       n.disabled = true; n.textContent = 'يرسل…'; ev('send');
-      api('', { name: S.name, phone: S.phone, loc: S.loc || undefined, district: S.district, utm: UTM || undefined, clk: clkNow(), items: S.picks.map(function (p) { return { id: p.id, size: p.size }; }) })
-        .then(function (r) { if (!r.ok) { ev('err', r.error); return custForm(r.error || 'ما انرسل'); } ev('ok'); if (AD && window.adxLead) { try { window.adxLead(r.id); } catch (e) {} } custDone(); })
+      api('', { name: S.name, phone: S.phone, loc: S.loc || undefined, district: S.district, utm: UTM || undefined, clk: clkNow(), fast: FAST ? 1 : undefined, items: S.picks.map(function (p) { return { id: p.id, size: p.size }; }) })
+        .then(function (r) { if (!r.ok) { ev('err', r.error); return custForm(r.error || 'ما انرسل'); } ev('ok'); if (AD && window.adxLead) { try { window.adxLead(r.id); } catch (e) {} } LASTF = r.fast ? r : null; custDone(); })
         .catch(function (er) { ev('net', er && er.message); custForm('النت ضعيف — جرب مرة ثانية'); });
     }, custCatalog);
   }
   function custDone() {
     clear();
+    if (LASTF) { app.appendChild(h('div', { class: 'msg ok' }, [h('b', { text: '✅ وصل طلبك' + (LASTF.no ? ' #' + LASTF.no : '') }), h('div', { text: 'يوصلك الحين رابط الدفع على الواتساب. أول ما تدفع، مندوبنا يطلع لك بطلبك ⚡🤍' })])); return; } // ⚡ #1023
     app.appendChild(h('div', { class: 'msg ok' }, [h('b', { text: '✅ وصل طلبك' }), h('div', { text: 'نجهّز قطعك، وبتجيك رسالة على الواتساب يوم ما يطلع لك مندوبنا في المساء 🚐' })]));
     app.appendChild(h('button', { class: 'l', style: 'width:100%', text: 'أبي أعدّل اختياري', on: { click: custCatalog } }));
   }
