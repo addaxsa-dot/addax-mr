@@ -188,6 +188,7 @@
   var AD15 = AD && !!document.getElementById('ad15');
   // ⚡ ١٥ ديس (أحمد #1023، Addax «نفذ»): زر «توصيل فوري» فوق — يعرض القطع الجاهزة بمستودعنا بس (/mr-fast) · رابط دفع + توصيل 50 · العادي = الزيارة (مجانية من 179)
   var FAST = 0, WHF = null, FASTFEE = 50, LASTF = null, FREEFROM = 179;
+  if (UTM && String(UTM.source).toLowerCase() === 'google' && String(UTM.medium).toLowerCase() === 'gbp') FREEFROM = Infinity; // 📍 #1187 (Addax ٢٢ ديس «اي احد يطلب يجيه رسوم شحن 20»): الجاي من قوقل ماب يدفع ٢٠ على كل طلب — نفس الشرط بونيس mobileReq.submit
   function fastIt(it) { var w = WHF && WHF[it.id]; if (!w) return null; if (!it.sizes.length) return w[''] > 0 ? it : null; var sz = it.sizes.filter(function (x) { return w[x] > 0; }); return sz.length ? Object.assign({}, it, { sizes: sz }) : null; }
   function fastGo(on) {
     if (!on) { FAST = 0; tap('⚡ رجوع لكل القطع'); custCatalog(); window.scrollTo(0, 0); return; }
