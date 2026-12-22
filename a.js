@@ -220,7 +220,7 @@
     var chk = function () { if (out) out.style.display = outCity(ds.value) ? 'block' : 'none'; };
     ds.addEventListener('input', chk); ds.addEventListener('change', chk); chk();
     tr(nm, 'name'); tr(ph, 'phone'); tr(ds, 'district');
-    app.appendChild(h('div', { id: 'adtop', style: 'margin:0 0 12px' }, [h('h3', { id: 'adstep', text: 'آخر خطوة: وين نجيك؟ 🚐', style: 'text-align:center;margin:18px 0 10px' }), nm, ph, ds, dl, out, h('div', { id: 'aderr', style: 'color:#c62828;font-weight:700' }), AD15 ? h('div', { id: 'ad15s', style: 'font-size:13px;color:#555;text-align:center' }, ['تبي تشتري من موقعنا على طول؟ ', siteLink()]) : null]));
+    app.appendChild(h('div', { id: 'adtop', style: 'margin:0 0 12px' }, [h('h3', { id: 'adstep', text: 'آخر خطوة: وين نجيك؟ 🚐', style: 'text-align:center;margin:18px 0 10px' }), FREEFROM === Infinity && (FAST || FEE15) ? h('div', { id: 'adfee', style: 'text-align:center;font-weight:700;margin:0 0 10px', text: FAST ? '⚡ التوصيل الفوري ' + FASTFEE + ' ر.س' : '🚐 نجيك لين بابك — الزيارة ' + FEE15 + ' ر.س' }) : null, nm, ph, ds, dl, out, h('div', { id: 'aderr', style: 'color:#c62828;font-weight:700' }), AD15 ? h('div', { id: 'ad15s', style: 'font-size:13px;color:#555;text-align:center' }, ['تبي تشتري من موقعنا على طول؟ ', siteLink()]) : null]));
   }
   function adPhone(v) {
     var d = String(v || '').replace(/[٠-٩]/g, function (c) { return String(c.charCodeAt(0) - 1632); }).replace(/[۰-۹]/g, function (c) { return String(c.charCodeAt(0) - 1776); }).replace(/[^0-9]/g, '');
