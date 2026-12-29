@@ -19,5 +19,14 @@ const API = 'https://addax-whatsapp-bot.onrender.com';
   if (old !== html) fs.writeFileSync('index.html', html);
   // رابط العميل: نفس الصفحة بلا كتالوج (تجيب بياناته من ونيس)
   fs.writeFileSync('404.html', t.replace('<!--MRD-->', '<script>if(!/^\\/\\d{5}\\/?$/.test(location.pathname))location.replace("/"+location.search)</script>'));
+  // ⚡ #1484: /fast = صفحة التوصيل الفوري (نفس a.js، إعداداتها fast.json، وقسمها بس من الكتالوج)
+  if (fs.existsSync('fast.json')) {
+    const cfg = JSON.parse(fs.readFileSync('fast.json', 'utf8')); const esc = (o) => JSON.stringify(o).replace(/</g, '\\u003c').replace(/[\u2028\u2029]/g, ' ');
+    const fd = Object.assign({}, d, { sections: d.sections.filter((s) => String(s.id) === String(cfg.section)) });
+    if (!fd.sections.length) throw new Error('قسم الفوري ' + cfg.section + ' مو بالكتالوج');
+    const ft = t.replace(/<title>[^<]*<\/title>/, () => '<title>' + cfg.title + '</title>').replace(/<header>[^<]*<\/header>/, () => '<header>' + cfg.header + '</header>')
+      .replace('<!--MRD-->', () => '<script type="application/json" id="mrd">' + esc(fd) + '</script><script type="application/json" id="fastcfg">' + esc(cfg) + '</script>');
+    fs.mkdirSync('fast', { recursive: true }); fs.writeFileSync('fast/index.html', ft);
+  }
   console.log('✓ ' + n + ' منتج');
 })().catch((e) => { console.error('✗ ما تحدّث (الصفحة الحالية باقية): ' + e.message); process.exit(process.env.CI ? 0 : 1); });

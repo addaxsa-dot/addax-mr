@@ -1,7 +1,7 @@
 // ١٦ نوف ٢٠٢٦ — طلب المتجر المتنقل (src/mobileReq.js): /mr/<رمز> صفحة العميل · /mp/<مفتاح> صفحة تجهيز منذر. بلا مكتبات.
 (function () {
   var parts = location.pathname.split('/');
-  var MODE = parts[1]; var T = parts[2] || ''; /* #894 mr.addaxsa.com: / = الإعلان · /12345 = رابط العميل */ if (/^\d{5}$/.test(MODE)) { T = MODE; MODE = 'mr'; } else if (!MODE || (MODE === 'mr' && (!T || T === 'ad'))) { MODE = 'mr'; T = 'ad'; }
+  var MODE = parts[1]; var T = parts[2] || ''; var FP = MODE === 'fast', FC = {}, EMB = false; try { EMB = FP && window.top !== window.self; } catch (e) { EMB = FP; } /* #1486: EMB = معروضة داخل صفحة موقعنا بزد */ if (FP) { MODE = 'mr'; T = 'ad'; try { FC = JSON.parse(document.getElementById('fastcfg').textContent); FC.pre = JSON.parse(document.getElementById('mrd').textContent); } catch (e) {} } /* ⚡ #1484 (أحمد ٢٩ ديس): /fast = صفحة التوصيل الفوري لحالها، إعداداتها fast.json */ /* #894 mr.addaxsa.com: / = الإعلان · /12345 = رابط العميل */ if (/^\d{5}$/.test(MODE)) { T = MODE; MODE = 'mr'; } else if (!MODE || (MODE === 'mr' && (!T || T === 'ad'))) { MODE = 'mr'; T = 'ad'; }
   var B = MODE === 'mr' ? "https://addax-whatsapp-bot.onrender.com/mr/" + encodeURIComponent(T) : '/' + MODE + '/' + encodeURIComponent(T);
   var AX = MODE === 'mp' && /[?&]ax=1/.test(location.search); /* 📱 #802 (Addax ٨ ديس «نفّذ»): من تطبيق الأونر — نفس التطبيق بلا تصاميم المطبعة · جدول المقاسات · أغلاطي · ملاحظات Addax */
   var app = document.getElementById('app');
@@ -75,6 +75,7 @@
     ['source', 'content', 'campaign', 'medium'].forEach(function (n) { var v = q.get('utm_' + n); if (v) { u[n] = v.slice(0, 60); k++; } });
     var c = []; if (q.get('ttclid')) c.push('tt'); if (q.get('ScCid')) c.push('sc'); if (q.get('fbclid')) c.push('fb'); if (c.length) { u.click = c.join(','); k++; }
     try { if (k) localStorage.setItem('adx_mr_utm', JSON.stringify(u)); else u = JSON.parse(localStorage.getItem('adx_mr_utm') || 'null'); } catch (e) { if (!k) u = null; }
+    if (FP) { u = Object.assign({}, u || {}); if (!u.source) u.source = 'fast-page'; } // #1484: يبان بالكرت إنه من صفحة الفوري
     return u; })();
   // 🎯 رموز النقرة نفسها (الشراء بعد بيع المندوب ينسب للإعلان) + كوكيز البكسل وقت الإرسال
   var CLK = (function () { if (!AD) return null; var q = new URLSearchParams(location.search), c = {}, k = 0;
@@ -158,7 +159,7 @@
     var b = document.querySelector('.bar'); if (b) b.remove();
     var k = document.getElementById('adbook');
     if (!k) { k = h('button', { id: 'adbook', style: 'position:fixed;left:12px;bottom:16px;z-index:8;background:#111;color:#fff;border:0;border-radius:30px;padding:11px 18px;font:inherit;font-weight:800;font-size:15px;box-shadow:0 4px 14px rgba(0,0,0,.3)', on: { click: adBook } }); document.body.appendChild(k); }
-    k.style.display = S.picks.length ? '' : 'none'; k.disabled = false; k.textContent = (FAST ? '⚡ اطلب الحين' : AD15 ? '📅 اطلب الزيارة' : '📅 حجز الموعد') + (S.picks.length ? ' (' + S.picks.length + ')' : '');
+    k.style.display = S.picks.length ? '' : 'none'; k.disabled = false; k.textContent = (FP ? fpTx('button') : FAST ? '⚡ اطلب الحين' : AD15 ? '📅 اطلب الزيارة' : '📅 حجز الموعد') + (S.picks.length ? ' (' + S.picks.length + ')' : '');
     adCart();
   }
   // 🏠 ٢٩ نوف (Addax «نفّذ الأربع»): سطر فوق الخانات · سعر المقاس بالكرت والنافذة · «اطلب الزيارة» · تنبيه برا الرياض ورابط الموقع
@@ -189,7 +190,11 @@
   // ⚡ ١٥ ديس (أحمد #1023، Addax «نفذ»): زر «توصيل فوري» فوق — يعرض القطع الجاهزة بمستودعنا بس (/mr-fast) · رابط دفع + توصيل 50 · العادي = الزيارة (مجانية من 179)
   var FAST = 0, WHF = null, FASTFEE = 50, LASTF = null, FREEFROM = 179;
   if (UTM && String(UTM.source).toLowerCase() === 'google' && String(UTM.medium).toLowerCase() === 'gbp') FREEFROM = Infinity; // 📍 #1187 (Addax ٢٢ ديس «اي احد يطلب يجيه رسوم شحن 20»): الجاي من قوقل ماب يدفع ٢٠ على كل طلب — نفس الشرط بونيس mobileReq.submit
-  function fastIt(it) { var w = WHF && WHF[it.id]; if (!w) return null; if (!it.sizes.length) return w[''] > 0 ? it : null; var sz = it.sizes.filter(function (x) { return w[x] > 0; }); return sz.length ? Object.assign({}, it, { sizes: sz }) : null; }
+  var FMIN = FP ? Number(FC.min) || 1 : 1; // #1484: المقاس يختفي إذا بقى أقل من FMIN
+  function fpLoad() { return fetch('https://addax-whatsapp-bot.onrender.com/mr-fast', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) { if (!d || !d.ok || !d.s) throw new Error('mr-fast'); WHF = d.s; FASTFEE = Number(d.fee) || 50; FAST = 1; var n = S.picks.length; S.picks = S.picks.filter(function (p) { var w = WHF[p.id]; return w && w[p.size || ''] >= FMIN; }); return n - S.picks.length; }); }
+  function fpTx(k, o) { return String(FC[k] || '').replace(/\{(\w+)\}/g, function (_, x) { return o && o[x] != null ? o[x] : ''; }); }
+  function fpItems() { var sk = FC.skip ? new RegExp(FC.skip) : null, seen = {}, o = []; S.data.sections.forEach(function (s) { if (String(s.id) !== String(FC.section)) return; s.groups.forEach(function (g) { g.items.forEach(function (it) { if (seen[it.id] || (sk && sk.test(it.name))) return; seen[it.id] = 1; var f = fastIt(it); if (f) o.push(f); }); }); }); return o; }
+  function fastIt(it) { var w = WHF && WHF[it.id]; if (!w) return null; if (!it.sizes.length) return w[''] >= FMIN ? it : null; var sz = it.sizes.filter(function (x) { return w[x] >= FMIN; }); return sz.length ? Object.assign({}, it, { sizes: sz }) : null; }
   function fastGo(on) {
     if (!on) { FAST = 0; tap('⚡ رجوع لكل القطع'); custCatalog(); window.scrollTo(0, 0); return; }
     tap('⚡ توصيل فوري');
@@ -216,11 +221,11 @@
     var dl = h('datalist', { id: 'adryd' }); RYD.forEach(function (x) { dl.appendChild(h('option', { value: x })); });
     var tr = function (e, k) { e.addEventListener('input', function () { S[k] = e.value; e.style.borderColor = '#bbb'; var er = document.getElementById('aderr'); if (er) er.textContent = ''; }); e.addEventListener('focus', function () { ev('form'); }); };
     // تنبيه برا الرياض — كلام بس، ما يمنع الإرسال
-    var out = AD15 ? h('div', { id: 'ad15o', style: 'display:none;background:#fff8e1;border:1px solid #ffe082;border-radius:10px;padding:9px 12px;margin:0 0 8px;font-size:14px;line-height:1.7' }, ['المتجر المتنقل بالرياض بس، ونشحن لك من الموقع — ', siteLink()]) : null;
+    var out = AD15 ? h('div', { id: 'ad15o', style: 'display:none;background:#fff8e1;border:1px solid #ffe082;border-radius:10px;padding:9px 12px;margin:0 0 8px;font-size:14px;line-height:1.7' }, [FP ? fpTx('out') : 'المتجر المتنقل بالرياض بس، ونشحن لك من الموقع — ', siteLink()]) : null;
     var chk = function () { if (out) out.style.display = outCity(ds.value) ? 'block' : 'none'; };
     ds.addEventListener('input', chk); ds.addEventListener('change', chk); chk();
     tr(nm, 'name'); tr(ph, 'phone'); tr(ds, 'district');
-    app.appendChild(h('div', { id: 'adtop', style: 'margin:0 0 12px' }, [h('h3', { id: 'adstep', text: 'آخر خطوة: وين نجيك؟ 🚐', style: 'text-align:center;margin:18px 0 10px' }), FREEFROM === Infinity && (FAST || FEE15) ? h('div', { id: 'adfee', style: 'text-align:center;font-weight:700;margin:0 0 10px', text: FAST ? '⚡ التوصيل الفوري ' + FASTFEE + ' ر.س' : '🚐 نجيك لين بابك — الزيارة ' + FEE15 + ' ر.س' }) : null, nm, ph, ds, dl, out, h('div', { id: 'aderr', style: 'color:#c62828;font-weight:700' }), AD15 ? h('div', { id: 'ad15s', style: 'font-size:13px;color:#555;text-align:center' }, ['تبي تشتري من موقعنا على طول؟ ', siteLink()]) : null]));
+    app.appendChild(h('div', { id: 'adtop', style: 'margin:0 0 12px' }, [h('h3', { id: 'adstep', text: FP ? fpTx('form') : 'آخر خطوة: وين نجيك؟ 🚐', style: 'text-align:center;margin:18px 0 10px' }), FREEFROM === Infinity && (FAST || FEE15) ? h('div', { id: 'adfee', style: 'text-align:center;font-weight:700;margin:0 0 10px', text: FAST ? '⚡ التوصيل الفوري ' + FASTFEE + ' ر.س' : '🚐 نجيك لين بابك — الزيارة ' + FEE15 + ' ر.س' }) : null, nm, ph, ds, dl, out, h('div', { id: 'aderr', style: 'color:#c62828;font-weight:700' }), AD15 && !FP ? h('div', { id: 'ad15s', style: 'font-size:13px;color:#555;text-align:center' }, ['تبي تشتري من موقعنا على طول؟ ', siteLink()]) : null]));
   }
   function adPhone(v) {
     var d = String(v || '').replace(/[٠-٩]/g, function (c) { return String(c.charCodeAt(0) - 1632); }).replace(/[۰-۹]/g, function (c) { return String(c.charCodeAt(0) - 1776); }).replace(/[^0-9]/g, '');
@@ -235,12 +240,13 @@
     if (String(S.name).trim().length < 2) return bad('adnm', 'اكتب اسمك');
     var p = adPhone(S.phone); if (!p) return bad('adph', 'اكتب جوالك 05xxxxxxxx');
     if (!S.loc && String(S.district).trim().length < 2) return bad('adds', 'اكتب اسم الحي');
+    if (FP && outCity(S.district)) return bad('adds', fpTx('out').replace(/[\s—]+$/, ''));
     if (!S.picks.length) { tap('⚠ حجز: بلا قطع'); var ot = document.getElementById('adtoast'); if (ot) ot.remove(); var tt = h('div', { id: 'adtoast', text: 'اختر قطعة ومقاسها واضغط «أضف للسلة» 🤍', style: 'position:fixed;left:12px;right:12px;bottom:74px;z-index:9;background:#c62828;color:#fff;font-weight:800;text-align:center;padding:11px;border-radius:12px' }); document.body.appendChild(tt); setTimeout(function () { tt.remove(); }, 3500); var t = document.getElementById('adrows'); if (t) t.scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }
     var k = document.getElementById('adbook'); if (k) { k.disabled = true; k.textContent = 'يرسل…'; }
     ev('send'); say('');
     api('', { name: S.name, phone: p, loc: S.loc || undefined, district: S.district, utm: UTM || undefined, clk: clkNow(), fast: FAST ? 1 : undefined, items: S.picks.map(function (x) { return { id: x.id, size: x.size }; }) })
       .then(function (r) {
-        if (!r.ok) { ev('err', r.error); adBar(); say(r.error || 'ما انرسل — جرب مرة ثانية'); var tp = document.getElementById('adtop'); if (tp) tp.scrollIntoView({ block: 'center' }); return; }
+        if (!r.ok) { ev('err', r.error); adBar(); say(r.error || 'ما انرسل — جرب مرة ثانية'); if (FP) fpLoad().then(function () { custCatalog(); var e3 = document.getElementById('aderr'); if (e3) { e3.textContent = r.error || ''; e3.scrollIntoView({ block: 'center' }); } }).catch(function () {});  var tp = document.getElementById('adtop'); if (tp) tp.scrollIntoView({ block: 'center' }); return; }
         ev('ok'); if (AD && window.adxLead) { try { window.adxLead(r.id); } catch (e) {} }
         ['adbook', 'adwa'].forEach(function (i) { var e = document.getElementById(i); if (e) e.remove(); }); VIEW = 'done'; LASTF = r.fast ? r : null; custDone(); window.scrollTo(0, 0);
       })
@@ -249,7 +255,7 @@
   // ٢٤ نوف (Addax): أيقونة سلة فوق يسار بالهيدر بعدد القطع ⇒ تفتح «منتجاتك» يشوف وش حط ويشيل
   function adCart() {
     var hd = document.querySelector('header'); if (!hd) return;
-    if (!hd.dataset.ad) { hd.dataset.ad = '1'; hd.textContent = 'لا تشتري من كلامنا.. اشتري اللي تشوفه'; hd.style.fontSize = '15px'; hd.style.paddingLeft = '76px'; document.title = 'لا تشتري من كلامنا.. اشتري اللي تشوفه — ADDAX'; } // ٢٤ نوف Addax: بدل «المتجر المتنقل»
+    if (!hd.dataset.ad) { hd.dataset.ad = '1'; hd.textContent = FP ? fpTx('header') : 'لا تشتري من كلامنا.. اشتري اللي تشوفه'; if (FP && !EMB && FC.logo) hd.insertBefore(h('a', { id: 'fplogo', href: 'https://addaxsa.com/', style: 'display:block;margin:0 0 4px' }, [h('img', { src: FC.logo, alt: 'ADDAX', style: 'height:34px;width:auto;display:block;filter:brightness(0) invert(1)' })]), hd.firstChild); hd.style.fontSize = '15px'; hd.style.paddingLeft = '76px'; document.title = FP ? fpTx('title') : 'لا تشتري من كلامنا.. اشتري اللي تشوفه — ADDAX'; } // ٢٤ نوف Addax: بدل «المتجر المتنقل»
     var c = document.getElementById('adcart');
     if (!c) { c = h('button', { id: 'adcart', style: 'position:absolute;left:10px;top:50%;transform:translateY(-50%);background:#fff;color:#111;border:0;border-radius:20px;padding:6px 12px;font:inherit;font-weight:800;font-size:15px', on: { click: adSheet } }); hd.appendChild(c); }
     c.textContent = '🛒 ' + S.picks.length;
@@ -272,7 +278,7 @@
       box.appendChild(h('div', { style: 'display:flex;justify-content:space-between;margin:12px 0;font-weight:800' }, [h('span', { text: 'المجموع' }), h('span', { text: tot + ' ر.س' })]));
       var VF = FAST ? FASTFEE : (FEE15 && tot >= FREEFROM ? 0 : FEE15); // ⚡ #1023: الفوري 50 · الزيارة مجانية من 179
       if (FAST || FEE15) box.appendChild(h('div', { id: 'ad15c', style: 'display:flex;justify-content:space-between;margin:-4px 0 12px;font-weight:700' }, [h('span', { text: FAST ? '⚡ توصيل فوري' : 'الزيارة (بالرياض فقط)' }), h('span', { text: VF ? VF + ' ر.س' : 'مجانية' })]));
-      box.appendChild(h('div', { class: 'muted', text: FAST ? 'المجموع مع التوصيل ' + (tot + VF) + ' ر.س — تدفع الحين برابط دفع يوصلك واتساب (أبل باي · تمارا · تابي)، ومندوبنا يطلع لك بطلبك أول ما تدفع ⚡' : VF ? 'تجرّبها عند بابك وتدفع قيمة اللي يعجبك + الزيارة ' + VF + ' ر.س 🤍' : 'تجرّبها عند بابك وتدفع بس قيمة اللي يعجبك 🤍', style: 'margin-bottom:10px' }));
+      box.appendChild(h('div', { class: 'muted', text: FP ? fpTx('cart', { total: tot + VF }) : FAST ? 'المجموع مع التوصيل ' + (tot + VF) + ' ر.س — تدفع الحين برابط دفع يوصلك واتساب (أبل باي · تمارا · تابي)، ومندوبنا يطلع لك بطلبك أول ما تدفع ⚡' : VF ? 'تجرّبها عند بابك وتدفع قيمة اللي يعجبك + الزيارة ' + VF + ' ر.س 🤍' : 'تجرّبها عند بابك وتدفع بس قيمة اللي يعجبك 🤍', style: 'margin-bottom:10px' }));
       box.appendChild(h('button', { text: 'كمل الطلب ←', style: 'display:block;width:100%;padding:13px;border-radius:12px;border:0;background:#111;color:#fff;font:inherit;font-weight:800;font-size:16px', on: { click: function () { ov.remove(); if (LAY) { try { history.back(); } catch (e) {} adBook(); } else custForm(); } } }));
     }
     document.body.appendChild(ov); navPush('sheet');
@@ -341,7 +347,47 @@
     else fetch(B + '/p/' + encodeURIComponent(it.id)).then(function (r) { return r.json(); }).then(function (d) { PD[it.id] = d; fill(d); }).catch(function () { fill({}); });
     document.body.appendChild(ov); navPush('prod');
   }
+  // ⚡ #1484: صفحة /fast — شبكة وحدة من مخزون المستودع، بلا زيارة ولا كاش ولا رجوع لكل القطع
+  function fpCatalog() {
+    PAINTS = []; VIEW = 'cat';
+    if (!WHF) {
+      app.appendChild(h('div', { class: 'msg', style: 'text-align:center', text: 'نشوف الجاهز عندنا الحين…' }));
+      fpLoad().then(custCatalog).catch(function (e) { ev('caterr', e && e.message); clear(); app.appendChild(h('div', { class: 'msg', style: 'text-align:center' }, [h('div', { text: fpTx('neterr'), style: 'margin-bottom:10px;font-weight:700' }), h('button', { text: 'جرّب مرة ثانية', on: { click: custCatalog } })])); });
+      return;
+    }
+    var L = fpItems();
+    app.appendChild(h('h2', { id: 'adrows', text: fpTx('h1'), style: 'font-size:22px;line-height:1.5;margin:8px 0 2px;text-align:center' }));
+    app.appendChild(h('div', { text: fpTx('sub'), style: 'text-align:center;font-size:15px;line-height:1.7' }));
+    app.appendChild(h('div', { id: 'fpfee', text: fpTx('fee', { fee: FASTFEE }), style: 'text-align:center;font-weight:700;font-size:14px;background:#ffd400;border-radius:10px;padding:9px 10px;margin:10px 0 14px' }));
+    if (!L.length) app.appendChild(h('div', { class: 'msg', style: 'text-align:center', text: fpTx('empty') }));
+    var gr = h('div', { class: 'grid', id: 'fpgrid' });
+    L.forEach(function (it, i) {
+      var bb = buyBox(it); bb[2].className = 'p';
+      var im = it.image ? h('img', { src: thumb(it.image), alt: it.name, style: 'aspect-ratio:3/4;object-fit:contain;background:#fff;cursor:pointer', on: { click: function () { adProd(it); } } }) : null; if (im && i < 4) im.setAttribute('loading', 'eager');
+      gr.appendChild(h('div', { class: 'card', style: 'display:flex;flex-direction:column' }, [im, h('div', { class: 'n', text: it.name, style: 'cursor:pointer', on: { click: function () { adProd(it); } } }), bb[2], h('div', { style: 'flex:1' }, [bb[0]]), bb[1]]));
+    });
+    app.appendChild(gr);
+    if (L.length) adTopForm();
+    if (!EMB && !document.getElementById('adwa')) document.body.appendChild(h('a', { id: 'adwa', href: 'https://wa.me/966582903042?text=' + encodeURIComponent(fpTx('wa')), target: '_blank', rel: 'noopener', text: '💬', 'aria-label': 'تواصل معنا ونساعدك', style: 'position:fixed;right:12px;bottom:16px;z-index:7;background:#25d366;color:#fff;font-size:22px;width:48px;height:48px;line-height:48px;text-align:center;border-radius:50%;text-decoration:none;box-shadow:0 3px 10px rgba(0,0,0,.25)' }));
+    app.appendChild(h('div', { style: 'height:70px' }));
+    adBar();
+  }
+  // رابط الدفع يطلع بنفس الصفحة أول ما يجهز (ونيس /mr-fast/pay/<رقم الطلب العشوائي>) · ما طلع خلال ٣ د ⇒ الواتساب
+  function fpDone() {
+    var t0 = Date.now(), box = h('div', { id: 'fppay', style: 'margin-top:12px;font-weight:700', text: fpTx('wait') });
+    app.appendChild(h('div', { class: 'msg', style: 'text-align:center;line-height:1.8' }, [h('b', { text: '✅ وصل طلبك' + (LASTF.no ? ' #' + LASTF.no : ''), style: 'font-size:18px' }), box]));
+    var id = LASTF.id, late = function () { box.textContent = fpTx('late'); };
+    var go = function () {
+      fetch('https://addax-whatsapp-bot.onrender.com/mr-fast/pay/' + encodeURIComponent(id), { cache: 'no-store' }).then(function (r) { return r.json(); }).catch(function () { return {}; }).then(function (d) {
+        if (d.link && /^https:\/\//.test(d.link)) { box.innerHTML = ''; box.appendChild(h('a', { id: 'fplink', href: d.link, target: '_top', text: fpTx('pay'), style: 'display:block;background:#111;color:#fff;text-decoration:none;border-radius:12px;padding:15px;font-weight:800;font-size:18px' })); box.appendChild(h('div', { class: 'muted', text: fpTx('paid_note'), style: 'margin-top:8px' })); return; }
+        if (d.failed || Date.now() - t0 > 180e3) return late();
+        setTimeout(go, 4000);
+      });
+    };
+    go();
+  }
   function adCatalog() {
+    if (FP) return fpCatalog();
     PAINTS = []; VIEW = 'cat';
     // ١٠ ديس (#920 Addax «نفذ»): القطع أول شي — الخانات والبنر تحتها (62 فتح ⇐ 0 قطعة لما كانت الخانات فوق)
     var BAN = h('img', { src: '/b.webp', width: '900', height: '600', loading: 'lazy', alt: 'المتجر المتنقل', style: 'display:block;width:calc(100% + 24px);margin:12px -12px 0;height:auto' });
@@ -369,7 +415,7 @@
     clear();
     if (!S.data) {
       // ⚡ ٢٦ نوف: الكتالوج نازل مع الصفحة (#mrd) — ما فيه ⇒ /data زي قبل
-      var pre = null; try { var me = document.getElementById('mrd'); if (me) { pre = JSON.parse(me.textContent); me.remove(); } } catch (e) { pre = null; }
+      var pre = null; try { var me = document.getElementById('mrd'); if (me) { pre = JSON.parse(me.textContent); me.remove(); } } catch (e) { pre = null; } if (FP && FC.pre) pre = FC.pre; // #1484: clear() فوق يمسح #mrd قبل القراءة، فينقرا أول ما تفتح
       if (!pre || !pre.sections) app.appendChild(h('div', { class: 'msg', text: 'لحظة نجهّز لك الكتالوج…' }));
       (pre && pre.sections ? Promise.resolve(pre) : api('/data')).then(function (d) {
         if (!d.sections) throw 0; ev('cat'); S.data = d; S.phone = d.phone || ''; S.name = d.name || ''; S.loc = d.loc || null; S.district = d.district || ''; if (d.when) S.when = { day: d.when.day || '', slot: d.when.slot || '', note: d.when.note || '' };
@@ -465,6 +511,7 @@
   }
   function custDone() {
     clear();
+    if (FP && LASTF) return fpDone();
     if (LASTF) { app.appendChild(h('div', { class: 'msg ok' }, [h('b', { text: '✅ وصل طلبك' + (LASTF.no ? ' #' + LASTF.no : '') }), h('div', { text: 'يوصلك الحين رابط الدفع على الواتساب. أول ما تدفع، مندوبنا يطلع لك بطلبك ⚡🤍' })])); return; } // ⚡ #1023
     app.appendChild(h('div', { class: 'msg ok' }, [h('b', { text: '✅ وصل طلبك' }), h('div', { text: 'نجهّز قطعك، وبتجيك رسالة على الواتساب يوم ما يطلع لك مندوبنا في المساء 🚐' })]));
     app.appendChild(h('button', { class: 'l', style: 'width:100%', text: 'أبي أعدّل اختياري', on: { click: custCatalog } }));
