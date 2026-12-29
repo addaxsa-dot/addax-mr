@@ -27,6 +27,9 @@ const API = 'https://addax-whatsapp-bot.onrender.com';
     const ft = t.replace(/<title>[^<]*<\/title>/, () => '<title>' + cfg.title + '</title>').replace(/<header>[^<]*<\/header>/, () => '<header>' + cfg.header + '</header>')
       .replace('<!--MRD-->', () => '<script type="application/json" id="mrd">' + esc(fd) + '</script><script type="application/json" id="fastcfg">' + esc(cfg) + '</script>');
     fs.mkdirSync('fast', { recursive: true }); fs.writeFileSync('fast/index.html', ft);
+    // #1488: القطع اللي تطلع بصفحة الفوري ⇒ زر «متوفر توصيل فوري» بموقعنا ما يطلع لغيرها
+    const sk = cfg.skip ? new RegExp(cfg.skip) : null, ids = [...new Set(fd.sections.flatMap((s) => (s.groups || []).flatMap((g) => g.items || [])).filter((i) => !sk || !sk.test(i.name)).map((i) => String(i.id)))];
+    fs.writeFileSync('fast/ids.json', JSON.stringify(ids));
   }
   console.log('✓ ' + n + ' منتج');
 })().catch((e) => { console.error('✗ ما تحدّث (الصفحة الحالية باقية): ' + e.message); process.exit(process.env.CI ? 0 : 1); });
