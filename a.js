@@ -160,7 +160,7 @@
     var k = document.getElementById('adbook');
     if (!k) { k = h('button', { id: 'adbook', style: 'position:fixed;left:12px;bottom:16px;z-index:8;background:#111;color:#fff;border:0;border-radius:30px;padding:11px 18px;font:inherit;font-weight:800;font-size:15px;box-shadow:0 4px 14px rgba(0,0,0,.3)', on: { click: adBook } }); document.body.appendChild(k); }
     k.style.display = S.picks.length ? '' : 'none'; k.disabled = false; k.textContent = (FP ? fpTx('button') : FAST ? '⚡ اطلب الحين' : AD15 ? '📅 اطلب الزيارة' : '📅 حجز الموعد') + (S.picks.length ? ' (' + S.picks.length + ')' : '');
-    adCart();
+    adCart(); if (FP && FCPAINT) FCPAINT();
   }
   // 🏠 ٢٩ نوف (Addax «نفّذ الأربع»): سطر فوق الخانات · سعر المقاس بالكرت والنافذة · «اطلب الزيارة» · تنبيه برا الرياض ورابط الموقع
   // /mr/ad بس: العلامة #ad15 يحطها السيرفر (MR_AD15=0 يطفيها) — رابط العميل والمستودع والمندوب ما تجيهم
@@ -190,10 +190,38 @@
   // ⚡ ١٥ ديس (أحمد #1023، Addax «نفذ»): زر «توصيل فوري» فوق — يعرض القطع الجاهزة بمستودعنا بس (/mr-fast) · رابط دفع + توصيل 50 · العادي = الزيارة (مجانية من 179)
   var FAST = 0, WHF = null, FASTFEE = 50, LASTF = null, FREEFROM = 179;
   if (UTM && String(UTM.source).toLowerCase() === 'google' && String(UTM.medium).toLowerCase() === 'gbp') FREEFROM = Infinity; // 📍 #1187 (Addax ٢٢ ديس «اي احد يطلب يجيه رسوم شحن 20»): الجاي من قوقل ماب يدفع ٢٠ على كل طلب — نفس الشرط بونيس mobileReq.submit
+  var FPX = 0, FCP = null; // #1488: سعر الصفحة الموحّد من السيرفر · الكود المطبّق {code, disc, total, k}
   var FMIN = FP ? Number(FC.min) || 1 : 1; // #1484: المقاس يختفي إذا بقى أقل من FMIN
-  function fpLoad() { return fetch('https://addax-whatsapp-bot.onrender.com/mr-fast', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) { if (!d || !d.ok || !d.s) throw new Error('mr-fast'); WHF = d.s; FASTFEE = Number(d.fee) || 50; FAST = 1; var n = S.picks.length; S.picks = S.picks.filter(function (p) { var w = WHF[p.id]; return w && w[p.size || ''] >= FMIN; }); return n - S.picks.length; }); }
+  function fpLoad() { return fetch('https://addax-whatsapp-bot.onrender.com/mr-fast', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) { if (!d || !d.ok || !d.s) throw new Error('mr-fast'); WHF = d.s; FASTFEE = Number(d.fee) || 50; FPX = Number(d.price) || 0; FAST = 1; if (FPX) S.picks.forEach(function (p) { if (p.price <= FPX) p.price = FPX; }); var n = S.picks.length; S.picks = S.picks.filter(function (p) { var w = WHF[p.id]; return w && w[p.size || ''] >= FMIN; }); return n - S.picks.length; }); }
   function fpTx(k, o) { return String(FC[k] || '').replace(/\{(\w+)\}/g, function (_, x) { return o && o[x] != null ? o[x] : ''; }); }
-  function fpItems() { var sk = FC.skip ? new RegExp(FC.skip) : null, seen = {}, o = []; S.data.sections.forEach(function (s) { if (String(s.id) !== String(FC.section)) return; s.groups.forEach(function (g) { g.items.forEach(function (it) { if (seen[it.id] || (sk && sk.test(it.name))) return; seen[it.id] = 1; var f = fastIt(it); if (f) o.push(f); }); }); }); return o; }
+  function fpItems() { var sk = FC.skip ? new RegExp(FC.skip) : null, seen = {}, o = []; S.data.sections.forEach(function (s) { if (String(s.id) !== String(FC.section)) return; s.groups.forEach(function (g) { g.items.forEach(function (it) { if (seen[it.id] || (sk && sk.test(it.name))) return; seen[it.id] = 1; var f = fastIt(it); if (f) o.push(FPX && f.price <= FPX ? Object.assign({}, f, { price: FPX, prices: null }) : f); }); }); }); return o; }
+  // 🎟 #1488: كود الخصم مثل سلة زد. السيرفر يحسب (الخصم من القطع بس)، وتغيّرت القطع ⇒ يتشيّك من جديد لحاله
+  function fcKey() { return S.picks.map(function (p) { return p.id + '|' + p.size; }).sort().join(); }
+  function fcOk() { return FCP && FCP.k === fcKey() ? FCP : null; }
+  function fcApply(code, cb) {
+    var k = fcKey();
+    fetch('https://addax-whatsapp-bot.onrender.com/mr-fast/code', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: code, items: S.picks.map(function (p) { return { id: p.id, size: p.size }; }) }) })
+      .then(function (r) { return r.json(); }).then(function (d) { FCP = d && d.ok ? { code: d.code, disc: d.disc, total: d.total, k: k, skipped: d.skipped } : null; cb(d && d.ok ? '' : d && d.limited ? fpTx('code_wait') : (d && d.error) || fpTx('code_err')); }).catch(function () { FCP = null; cb(fpTx('code_err')); });
+  }
+  function fcBox() {
+    var inp = h('input', { id: 'fcin', type: 'text', placeholder: fpTx('code_ph'), value: S.fcode || '', autocomplete: 'off', style: 'flex:1;min-width:0;box-sizing:border-box;direction:rtl;text-align:right;font:inherit;font-size:16px;padding:12px 14px;border:1.5px solid #bbb;border-radius:12px;background:#fff;color:#111' });
+    var btn = h('button', { id: 'fcbtn', type: 'button', text: fpTx('code_btn'), style: 'border:0;border-radius:12px;background:#111;color:#fff;font:inherit;font-weight:800;padding:0 20px;min-height:48px' });
+    var msg = h('div', { id: 'fcmsg', role: 'status', style: 'font-size:14px;font-weight:700;line-height:1.7' }), sum = h('div', { id: 'fcsum' });
+    var row = function (a, b, s) { return h('div', { style: 'display:flex;justify-content:space-between;padding:3px 0;' + (s || '') }, [h('span', { text: a }), h('span', { text: b })]); };
+    var paint = function (er) {
+      var c = fcOk(), t = S.picks.reduce(function (a, p) { return a + (p.price || 0); }, 0); sum.innerHTML = '';
+      msg.textContent = er || (c && c.skipped && c.skipped.length ? fpTx('code_part') : ''); msg.style.color = er ? '#c62828' : '#555'; btn.disabled = false; inp.disabled = !!c; btn.textContent = fpTx(c ? 'code_rm' : 'code_btn');
+      if (!S.picks.length) return;
+      sum.appendChild(row(fpTx('sum_items'), t + ' ر.س')); if (c) sum.appendChild(row(fpTx('sum_code', { code: c.code }), '- ' + c.disc + ' ر.س', 'color:#1b7a34;font-weight:700')); sum.appendChild(row(fpTx('sum_fee'), FASTFEE + ' ر.س')); sum.appendChild(row(fpTx('sum_total'), (c ? c.total : t + FASTFEE) + ' ر.س', 'font-weight:800;font-size:17px;border-top:1px solid #ddd;margin-top:4px;padding-top:7px'));
+    };
+    var go = function () { if (!S.picks.length) return paint(fpTx('code_pick')); if (!String(S.fcode || '').trim()) return paint(fpTx('code_empty')); btn.disabled = true; btn.textContent = '…'; fcApply(S.fcode, paint); };
+    inp.addEventListener('input', function () { S.fcode = inp.value; msg.textContent = ''; });
+    inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); go(); } });
+    btn.addEventListener('click', function () { if (fcOk()) { FCP = null; S.fcode = ''; inp.value = ''; return paint(); } go(); });
+    FCPAINT = function () { if (FCP && FCP.k !== fcKey()) { if (S.picks.length) { btn.disabled = true; fcApply(FCP.code, paint); } else { FCP = null; paint(); } } else paint(); };
+    paint(); return h('div', { id: 'fcbox', style: 'margin:4px 0 12px' }, [h('div', { style: 'display:flex;gap:8px;margin:0 0 6px' }, [inp, btn]), msg, sum]);
+  }
+  var FCPAINT = null;
   function fastIt(it) { var w = WHF && WHF[it.id]; if (!w) return null; if (!it.sizes.length) return w[''] >= FMIN ? it : null; var sz = it.sizes.filter(function (x) { return w[x] >= FMIN; }); return sz.length ? Object.assign({}, it, { sizes: sz }) : null; }
   function fastGo(on) {
     if (!on) { FAST = 0; tap('⚡ رجوع لكل القطع'); custCatalog(); window.scrollTo(0, 0); return; }
@@ -225,7 +253,7 @@
     var chk = function () { if (out) out.style.display = outCity(ds.value) ? 'block' : 'none'; };
     ds.addEventListener('input', chk); ds.addEventListener('change', chk); chk();
     tr(nm, 'name'); tr(ph, 'phone'); tr(ds, 'district');
-    app.appendChild(h('div', { id: 'adtop', style: 'margin:0 0 12px' }, [h('h3', { id: 'adstep', text: FP ? fpTx('form') : 'آخر خطوة: وين نجيك؟ 🚐', style: 'text-align:center;margin:18px 0 10px' }), FREEFROM === Infinity && (FAST || FEE15) ? h('div', { id: 'adfee', style: 'text-align:center;font-weight:700;margin:0 0 10px', text: FAST ? '⚡ التوصيل الفوري ' + FASTFEE + ' ر.س' : '🚐 نجيك لين بابك — الزيارة ' + FEE15 + ' ر.س' }) : null, nm, ph, ds, dl, out, h('div', { id: 'aderr', style: 'color:#c62828;font-weight:700' }), AD15 && !FP ? h('div', { id: 'ad15s', style: 'font-size:13px;color:#555;text-align:center' }, ['تبي تشتري من موقعنا على طول؟ ', siteLink()]) : null]));
+    app.appendChild(h('div', { id: 'adtop', style: 'margin:0 0 12px' }, [h('h3', { id: 'adstep', text: FP ? fpTx('form') : 'آخر خطوة: وين نجيك؟ 🚐', style: 'text-align:center;margin:18px 0 10px' }), FREEFROM === Infinity && (FAST || FEE15) ? h('div', { id: 'adfee', style: 'text-align:center;font-weight:700;margin:0 0 10px', text: FAST ? '⚡ التوصيل الفوري ' + FASTFEE + ' ر.س' : '🚐 نجيك لين بابك — الزيارة ' + FEE15 + ' ر.س' }) : null, nm, ph, ds, dl, out, FP && FC.code_on ? fcBox() : null, h('div', { id: 'aderr', style: 'color:#c62828;font-weight:700' }), AD15 && !FP ? h('div', { id: 'ad15s', style: 'font-size:13px;color:#555;text-align:center' }, ['تبي تشتري من موقعنا على طول؟ ', siteLink()]) : null]));
   }
   function adPhone(v) {
     var d = String(v || '').replace(/[٠-٩]/g, function (c) { return String(c.charCodeAt(0) - 1632); }).replace(/[۰-۹]/g, function (c) { return String(c.charCodeAt(0) - 1776); }).replace(/[^0-9]/g, '');
@@ -242,9 +270,10 @@
     if (!S.loc && String(S.district).trim().length < 2) return bad('adds', 'اكتب اسم الحي');
     if (FP && outCity(S.district)) return bad('adds', fpTx('out').replace(/[\s—]+$/, ''));
     if (!S.picks.length) { tap('⚠ حجز: بلا قطع'); var ot = document.getElementById('adtoast'); if (ot) ot.remove(); var tt = h('div', { id: 'adtoast', text: 'اختر قطعة ومقاسها واضغط «أضف للسلة» 🤍', style: 'position:fixed;left:12px;right:12px;bottom:74px;z-index:9;background:#c62828;color:#fff;font-weight:800;text-align:center;padding:11px;border-radius:12px' }); document.body.appendChild(tt); setTimeout(function () { tt.remove(); }, 3500); var t = document.getElementById('adrows'); if (t) t.scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }
+    var cq = FP && FCP ? fcOk() : null; if (FP && FCP && !cq) return say(fpTx('code_wait2')); if (FP && FC.code_on && !cq && String(S.fcode || '').trim()) return bad('fcin', fpTx('code_apply'));
     var k = document.getElementById('adbook'); if (k) { k.disabled = true; k.textContent = 'يرسل…'; }
     ev('send'); say('');
-    api('', { name: S.name, phone: p, loc: S.loc || undefined, district: S.district, utm: UTM || undefined, clk: clkNow(), fast: FAST ? 1 : undefined, items: S.picks.map(function (x) { return { id: x.id, size: x.size }; }) })
+    api('', { name: S.name, phone: p, loc: S.loc || undefined, district: S.district, utm: UTM || undefined, clk: clkNow(), fast: FAST ? 1 : undefined, page: FP ? 'fast' : undefined, code: cq ? cq.code : undefined, total: cq ? cq.total : undefined, items: S.picks.map(function (x) { return { id: x.id, size: x.size }; }) })
       .then(function (r) {
         if (!r.ok) { ev('err', r.error); adBar(); say(r.error || 'ما انرسل — جرب مرة ثانية'); if (FP) fpLoad().then(function () { custCatalog(); var e3 = document.getElementById('aderr'); if (e3) { e3.textContent = r.error || ''; e3.scrollIntoView({ block: 'center' }); } }).catch(function () {});  var tp = document.getElementById('adtop'); if (tp) tp.scrollIntoView({ block: 'center' }); return; }
         ev('ok'); if (AD && window.adxLead) { try { window.adxLead(r.id); } catch (e) {} }
@@ -278,7 +307,7 @@
       box.appendChild(h('div', { style: 'display:flex;justify-content:space-between;margin:12px 0;font-weight:800' }, [h('span', { text: 'المجموع' }), h('span', { text: tot + ' ر.س' })]));
       var VF = FAST ? FASTFEE : (FEE15 && tot >= FREEFROM ? 0 : FEE15); // ⚡ #1023: الفوري 50 · الزيارة مجانية من 179
       if (FAST || FEE15) box.appendChild(h('div', { id: 'ad15c', style: 'display:flex;justify-content:space-between;margin:-4px 0 12px;font-weight:700' }, [h('span', { text: FAST ? '⚡ توصيل فوري' : 'الزيارة (بالرياض فقط)' }), h('span', { text: VF ? VF + ' ر.س' : 'مجانية' })]));
-      box.appendChild(h('div', { class: 'muted', text: FP ? fpTx('cart', { total: tot + VF }) : FAST ? 'المجموع مع التوصيل ' + (tot + VF) + ' ر.س — تدفع الحين برابط دفع يوصلك واتساب (أبل باي · تمارا · تابي)، ومندوبنا يطلع لك بطلبك أول ما تدفع ⚡' : VF ? 'تجرّبها عند بابك وتدفع قيمة اللي يعجبك + الزيارة ' + VF + ' ر.س 🤍' : 'تجرّبها عند بابك وتدفع بس قيمة اللي يعجبك 🤍', style: 'margin-bottom:10px' }));
+      box.appendChild(h('div', { class: 'muted', text: FP ? fpTx('cart', { total: fcOk() ? fcOk().total : tot + VF }) : FAST ? 'المجموع مع التوصيل ' + (tot + VF) + ' ر.س — تدفع الحين برابط دفع يوصلك واتساب (أبل باي · تمارا · تابي)، ومندوبنا يطلع لك بطلبك أول ما تدفع ⚡' : VF ? 'تجرّبها عند بابك وتدفع قيمة اللي يعجبك + الزيارة ' + VF + ' ر.س 🤍' : 'تجرّبها عند بابك وتدفع بس قيمة اللي يعجبك 🤍', style: 'margin-bottom:10px' }));
       box.appendChild(h('button', { text: 'كمل الطلب ←', style: 'display:block;width:100%;padding:13px;border-radius:12px;border:0;background:#111;color:#fff;font:inherit;font-weight:800;font-size:16px', on: { click: function () { ov.remove(); if (LAY) { try { history.back(); } catch (e) {} adBook(); } else custForm(); } } }));
     }
     document.body.appendChild(ov); navPush('sheet');
@@ -380,6 +409,7 @@
     var go = function () {
       fetch('https://addax-whatsapp-bot.onrender.com/mr-fast/pay/' + encodeURIComponent(id), { cache: 'no-store' }).then(function (r) { return r.json(); }).catch(function () { return {}; }).then(function (d) {
         if (d.link && /^https:\/\//.test(d.link)) { box.innerHTML = ''; box.appendChild(h('a', { id: 'fplink', href: d.link, target: '_top', text: fpTx('pay'), style: 'display:block;background:#111;color:#fff;text-decoration:none;border-radius:12px;padding:15px;font-weight:800;font-size:18px' })); box.appendChild(h('div', { class: 'muted', text: fpTx('paid_note'), style: 'margin-top:8px' })); return; }
+        if (d.failed && d.code) { box.textContent = fpTx('code_fail'); FCP = null; S.fcode = ''; box.appendChild(h('button', { text: fpTx('back'), style: 'display:block;width:100%;margin-top:10px;background:#111;color:#fff;border:0;border-radius:12px;padding:14px;font:inherit;font-weight:800', on: { click: function () { clear(); fpLoad().then(custCatalog, custCatalog); } } })); return; }
         if (d.failed || Date.now() - t0 > 180e3) return late();
         setTimeout(go, 4000);
       });
@@ -504,7 +534,7 @@
       if (String(S.name).trim().length < 2) return custForm('اكتب اسمك');
       if (!S.loc && String(S.district).trim().length < 2) return custForm('حدّد موقعك 📍 أو اكتب اسم الحي');
       n.disabled = true; n.textContent = 'يرسل…'; ev('send');
-      api('', { name: S.name, phone: S.phone, loc: S.loc || undefined, district: S.district, utm: UTM || undefined, clk: clkNow(), fast: FAST ? 1 : undefined, items: S.picks.map(function (p) { return { id: p.id, size: p.size }; }) })
+      api('', { name: S.name, phone: S.phone, loc: S.loc || undefined, district: S.district, utm: UTM || undefined, clk: clkNow(), fast: FAST ? 1 : undefined, page: FP ? 'fast' : undefined, items: S.picks.map(function (p) { return { id: p.id, size: p.size }; }) })
         .then(function (r) { if (!r.ok) { ev('err', r.error); return custForm(r.error || 'ما انرسل'); } ev('ok'); if (AD && window.adxLead) { try { window.adxLead(r.id); } catch (e) {} } LASTF = r.fast ? r : null; custDone(); })
         .catch(function (er) { ev('net', er && er.message); custForm('النت ضعيف — جرب مرة ثانية'); });
     }, custCatalog);
