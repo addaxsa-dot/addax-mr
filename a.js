@@ -2,6 +2,10 @@
 (function () {
   var parts = location.pathname.split('/');
   var MODE = parts[1]; var T = parts[2] || ''; var FP = MODE === 'fast', FC = {}, EMB = false; try { EMB = FP && window.top !== window.self; } catch (e) { EMB = FP; } /* #1486: EMB = معروضة داخل صفحة موقعنا بزد */ if (FP) { MODE = 'mr'; T = 'ad'; try { FC = JSON.parse(document.getElementById('fastcfg').textContent); FC.pre = JSON.parse(document.getElementById('mrd').textContent); } catch (e) {} } /* ⚡ #1484 (أحمد ٢٩ ديس): /fast = صفحة التوصيل الفوري لحالها، إعداداتها fast.json */ /* #894 mr.addaxsa.com: / = الإعلان · /12345 = رابط العميل */ if (/^\d{5}$/.test(MODE)) { T = MODE; MODE = 'mr'; } else if (!MODE || (MODE === 'mr' && (!T || T === 'ad'))) { MODE = 'mr'; T = 'ad'; }
+  /* 🏠 #1514 (أحمد ٣١ ديس): الصفحة العامة تنعرض داخل صفحة زد addaxsa.com/pages/… ⇒ EMB لها بعد، ورموز الإعلان (utm · نقرات) تنتقل من رابط الصفحة الأم لرابط الإطار مرة وحدة هنا، فكل اللي بعده (رسوم قوقل · البكسل · القمع) يقراها كالعادة. يحتاج referrerpolicy="unsafe-url" على الـiframe */
+  if (MODE === 'mr' && T === 'ad') { try { EMB = window.top !== window.self; } catch (e) { EMB = true; }
+    if (EMB) try { var _r = new URL(document.referrer), _q = new URLSearchParams(location.search), _n = 0;
+      if (/^([\w-]+\.)?addaxsa\.com$/.test(_r.hostname)) { _r.searchParams.forEach(function (v, k) { if (/^(utm_\w+|ttclid|ScCid|fbclid|gclid)$/.test(k) && !_q.has(k)) { _q.set(k, v); _n++; } }); if (_n) history.replaceState(history.state, '', location.pathname + '?' + _q + location.hash); } } catch (e) {} }
   var B = MODE === 'mr' ? "https://addax-whatsapp-bot.onrender.com/mr/" + encodeURIComponent(T) : '/' + MODE + '/' + encodeURIComponent(T);
   var AX = MODE === 'mp' && /[?&]ax=1/.test(location.search); /* 📱 #802 (Addax ٨ ديس «نفّذ»): من تطبيق الأونر — نفس التطبيق بلا تصاميم المطبعة · جدول المقاسات · أغلاطي · ملاحظات Addax */
   var app = document.getElementById('app');
@@ -451,7 +455,7 @@
     });
     adTopForm(); app.appendChild(BAN);
     // ٢٤ نوف (Addax): واتساب ثابت «تواصل معنا ونساعدك» — الخط 42 (9909 محظور، Addax «نفذ على 42»)
-    if (!document.getElementById('adwa')) document.body.appendChild(h('a', { id: 'adwa', href: 'https://wa.me/966582903042?text=' + encodeURIComponent('هلا، أبي مساعدة بالمتجر المتنقل 🚐'), target: '_blank', rel: 'noopener', text: '💬', 'aria-label': 'تواصل معنا ونساعدك', title: 'تواصل معنا ونساعدك', style: 'position:fixed;right:12px;bottom:16px;z-index:7;background:#25d366;color:#fff;font-weight:800;font-size:22px;width:48px;height:48px;line-height:48px;text-align:center;border-radius:50%;text-decoration:none;box-shadow:0 3px 10px rgba(0,0,0,.25)' }));
+    if (!EMB && !document.getElementById('adwa')) document.body.appendChild(h('a', { id: 'adwa', href: 'https://wa.me/966582903042?text=' + encodeURIComponent('هلا، أبي مساعدة بالمتجر المتنقل 🚐'), target: '_blank', rel: 'noopener', text: '💬', 'aria-label': 'تواصل معنا ونساعدك', title: 'تواصل معنا ونساعدك', style: 'position:fixed;right:12px;bottom:16px;z-index:7;background:#25d366;color:#fff;font-weight:800;font-size:22px;width:48px;height:48px;line-height:48px;text-align:center;border-radius:50%;text-decoration:none;box-shadow:0 3px 10px rgba(0,0,0,.25)' }));
     app.appendChild(h('div', { style: 'height:70px' }));
     adBar();
   }
