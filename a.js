@@ -235,13 +235,15 @@
     return b;
   }
   function fastIt(it) { var w = WHF && WHF[it.id]; if (!w) return null; if (!it.sizes.length) return w[''] >= FMIN ? it : null; var sz = it.sizes.filter(function (x) { return w[x] >= FMIN; }); return sz.length ? Object.assign({}, it, { sizes: sz }) : null; }
+  // 🏬 ٣١ ديس (عبدالله): /data صار الموجود بالمستودع بس للحجز العادي · زر الفوري ياخذ الكتالوج كامل (?wh=0) ويفلتر من /mr-fast مثل قبل
+  var FULL = null, NORM = null;
   function fastGo(on) {
-    if (!on) { FAST = 0; tap('⚡ رجوع لكل القطع'); custCatalog(); window.scrollTo(0, 0); return; }
+    if (!on) { if (NORM) { S.data = Object.assign({}, S.data, { sections: NORM }); NORM = null; } FAST = 0; tap('⚡ رجوع لكل القطع'); custCatalog(); window.scrollTo(0, 0); return; }
     tap('⚡ توصيل فوري');
-    var go = function () { FAST = 1; S.picks = S.picks.filter(function (p) { var w = WHF[p.id]; return w && w[p.size || ''] > 0; }); custCatalog(); window.scrollTo(0, 0); };
+    var go = function () { FAST = 1; if (FULL) { NORM = S.data.sections; S.data = Object.assign({}, S.data, { sections: FULL }); } S.picks = S.picks.filter(function (p) { var w = WHF[p.id]; return w && w[p.size || ''] > 0; }); custCatalog(); window.scrollTo(0, 0); };
     if (WHF) return go();
     var b = document.getElementById('adfast'); if (b) { b.disabled = true; b.textContent = 'لحظة…'; }
-    fetch('https://addax-whatsapp-bot.onrender.com/mr-fast', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) { if (!d || !d.ok || !d.s) throw 0; WHF = d.s; FASTFEE = Number(d.fee) || 50; go(); })
+    fetch('https://addax-whatsapp-bot.onrender.com/mr-fast', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) { if (!d || !d.ok || !d.s) throw 0; WHF = d.s; FASTFEE = Number(d.fee) || 50; return fetch(B + '/data?wh=0', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (f) { if (f && (f.sections || []).length) FULL = f.sections; }).catch(function () {}).then(go); })
       .catch(function () { if (b) { b.disabled = false; b.textContent = '⚡ توصيل فوري — ما فتح، جرّب مرة ثانية'; } });
   }
   function fastBtn() {
