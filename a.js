@@ -1,8 +1,12 @@
 // ١٦ نوف ٢٠٢٦ — طلب المتجر المتنقل (src/mobileReq.js): /mr/<رمز> صفحة العميل · /mp/<مفتاح> صفحة تجهيز منذر. بلا مكتبات.
 (function () {
   var parts = location.pathname.split('/');
+  /* 🔗 #1524 (أحمد ٣١ ديس): زر المتنقل بالواتساب يرسل addaxsa.com/pages/mobile-store?c=<رمز العميل ٥ أرقام> ⇒ الرمز من رابط الصفحة الأم (أو من رابطنا ?c=) ونكمل كأن الرابط /12345 */
+  var CIN = false; if (!parts[1]) { try { var _c = new URLSearchParams(location.search).get('c'); CIN = window.top !== window.self; if (!_c && CIN) { var _p = new URL(document.referrer); if (/^([\w-]+\.)?addaxsa\.com$/.test(_p.hostname)) _c = _p.searchParams.get('c'); }
+    if (/^\d{5}$/.test(_c || '')) { parts[1] = _c; var _m = document.getElementById('mrd'); if (_m) _m.remove(); } else CIN = false; } catch (e) { CIN = false; } }
   var MODE = parts[1]; var T = parts[2] || ''; var FP = MODE === 'fast', FC = {}, EMB = false; try { EMB = FP && window.top !== window.self; } catch (e) { EMB = FP; } /* #1486: EMB = معروضة داخل صفحة موقعنا بزد */ if (FP) { MODE = 'mr'; T = 'ad'; try { FC = JSON.parse(document.getElementById('fastcfg').textContent); FC.pre = JSON.parse(document.getElementById('mrd').textContent); } catch (e) {} } /* ⚡ #1484 (أحمد ٢٩ ديس): /fast = صفحة التوصيل الفوري لحالها، إعداداتها fast.json */ /* #894 mr.addaxsa.com: / = الإعلان · /12345 = رابط العميل */ if (/^\d{5}$/.test(MODE)) { T = MODE; MODE = 'mr'; } else if (!MODE || (MODE === 'mr' && (!T || T === 'ad'))) { MODE = 'mr'; T = 'ad'; }
   /* 🏠 #1514 (أحمد ٣١ ديس): الصفحة العامة تنعرض داخل صفحة زد addaxsa.com/pages/… ⇒ EMB لها بعد، ورموز الإعلان (utm · نقرات) تنتقل من رابط الصفحة الأم لرابط الإطار مرة وحدة هنا، فكل اللي بعده (رسوم قوقل · البكسل · القمع) يقراها كالعادة. يحتاج referrerpolicy="unsafe-url" على الـiframe */
+  if (CIN) EMB = true;
   if (MODE === 'mr' && T === 'ad') { try { EMB = window.top !== window.self; } catch (e) { EMB = true; }
     if (EMB) try { var _r = new URL(document.referrer), _q = new URLSearchParams(location.search), _n = 0;
       if (/^([\w-]+\.)?addaxsa\.com$/.test(_r.hostname)) { _r.searchParams.forEach(function (v, k) { if (/^(utm_\w+|ttclid|ScCid|fbclid|gclid)$/.test(k) && !_q.has(k)) { _q.set(k, v); _n++; } }); if (_n) history.replaceState(history.state, '', location.pathname + '?' + _q + location.hash); } } catch (e) {} }
